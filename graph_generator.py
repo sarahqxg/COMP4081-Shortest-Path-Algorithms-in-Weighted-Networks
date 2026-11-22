@@ -156,3 +156,46 @@ def to_adjacency_matrix(V, edges):
         matrix[u][v] = w
 
     return matrix
+
+
+def generate_dijkstra_worst_case(V, weight_range=(1, 100), seed=None):
+    """
+    Task 3 (E3) — an ADVERSARIAL complete graph for heap-based Dijkstra.
+
+    Random graphs almost never make a heap-based Dijkstra do its worst-case
+    work, because most relaxations FAIL (they do not improve dist[v]), and
+    only successful relaxations touch the heap. This graph is built so that
+    EVERY forward relaxation succeeds.
+
+    Forward edges i -> k (i < k), weights chosen on purpose:
+        w(0, k) = 2k
+        w(i, k) = 2(k - i) - 1        for i >= 1
+    Final distances: dist[0] = 0, dist[k] = k + 1 for k >= 1 (via the chain).
+    Nodes are therefore finalised in the order 0, 1, 2, ..., V-1, and when
+    node i is finalised, the path through i to any later node k costs
+        dist[i] + w(i, k) = 2k - i,
+    which is exactly 1 less than the path through i-1 (2k - i + 1).
+    So all V(V-1)/2 forward edges are successful relaxations -> V(V-1)/2
+    heap pushes, the maximum order possible (Theta(E)).
+
+    Backward edges i -> k (i > k) get random weights in weight_range.
+    They can never succeed (k is already final when i is processed), but
+    they make the graph complete: E = V(V-1), the same size as the densest
+    random graph in E2, so E2 (random) and E3 (adversarial) compare directly.
+
+    Weights here go up to 2(V-1), outside [1, 100]; this graph is only used
+    for the worst-case experiment, never for the baseline experiments.
+    """
+    rng = random.Random(seed)
+    w_min, w_max = weight_range
+    edges = []
+    for i in range(V):
+        for k in range(V):
+            if i == k:
+                continue
+            if i < k:                                   # forward: adversarial
+                w = 2 * k if i == 0 else 2 * (k - i) - 1
+            else:                                       # backward: random
+                w = rng.randint(w_min, w_max)
+            edges.append((i, k, w))
+    return edges
