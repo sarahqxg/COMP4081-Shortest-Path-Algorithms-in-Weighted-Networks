@@ -5,7 +5,7 @@ Floyd-Warshall on random directed weighted graphs, plus an optimised Dijkstra
 (array scan → priority queue) with an ablation study.
 
 All algorithms are written in **pure Python** (built-ins, `random`, `heapq`).
-numpy and matplotlib are used only for curve fitting and plotting.
+numpy, matplotlib and scipy are used only for curve fitting, plotting and statistical tests.
 
 ## Requirements
 
@@ -14,12 +14,13 @@ numpy and matplotlib are used only for curve fitting and plotting.
 | Python | 3.11.5 |
 | numpy | 1.26.4 |
 | matplotlib | 3.7.2 |
+| scipy | 1.11.1 |
 | jupyter notebook + nbconvert | notebook 6.5.4 |
 
 Any recent Anaconda installation includes all of these. Otherwise:
 
 ```bash
-pip install numpy matplotlib notebook nbconvert
+pip install numpy matplotlib scipy notebook nbconvert
 ```
 
 ## How to run
@@ -64,6 +65,7 @@ Mac; absolute times will differ on other machines, but growth rates and ratios s
 | `instrumented.py` | Operation-counting copies of the variants (pushes, pops, stale pops, relaxations); used to explain timings, **never timed** |
 | `benchmark.py` | Timing and experiment loop: algorithm registries, (V, E) grids, fixed seeds, CSV save/load, mean ± std |
 | `plotting.py` | All figures and power-law fits |
+| `significance.py` | Paired t-test on log(time) with Holm-Bonferroni correction (is a speed difference statistically significant?) |
 | `tasks.ipynb` | Driver: correctness tests, theoretical analysis (Tasks 2 and 3), all experiments, tables and plots. It only imports and calls the modules above |
 
 ## What the notebook does
@@ -93,7 +95,7 @@ Experiments:
 - **E2**: |V| = 500 with |E| from 3|V| to the complete graph.
 - **E3**: an adversarial complete graph where every relaxation succeeds, |V| = 50…500.
 
-Plus operation counts and theory-vs-measurement tables.
+Plus operation counts, theory-vs-measurement tables, and significance tests: a paired t-test on log(time) over the 5 shared graphs, Holm-Bonferroni corrected, for D0 vs D2 and the ablation steps.
 
 ## Experimental controls
 
@@ -115,4 +117,5 @@ Plus operation counts and theory-vs-measurement tables.
 | `task2_linear.png`, `task2_loglog.png`, `task2_per_algorithm.png` | Baseline plots |
 | `task3_E{1,2,3}_raw.csv`, `task3_E{1,2,3}_summary.csv` | Task 3 measurements |
 | `task3_counts.csv` | Operation counts |
+| `task3_ttests.csv` | Significance tests: speedup, 95% CI, t, p, Holm-adjusted p, verdict per comparison and point |
 | `task3_E1_loglog.png`, `task3_E1_speedup.png`, `task3_E2_density.png`, `task3_E2_speedup.png`, `task3_E3_loglog.png`, `task3_E3_speedup.png`, `task3_ablation.png` | Task 3 plots |
