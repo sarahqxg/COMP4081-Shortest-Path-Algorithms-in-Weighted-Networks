@@ -176,7 +176,7 @@ def generate_dijkstra_worst_case(V, weight_range=(1, 100), seed=None):
         dist[i] + w(i, k) = 2k - i,
     which is exactly 1 less than the path through i-1 (2k - i + 1).
     So all V(V-1)/2 forward edges are successful relaxations -> V(V-1)/2
-    heap pushes, the maximum order possible (Theta(E)).
+    heap pushes, the maximum order possible (order E).
 
     Backward edges i -> k (i > k) get random weights in weight_range.
     They can never succeed (k is already final when i is processed), but

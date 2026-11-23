@@ -24,9 +24,9 @@ import numpy as np
 from benchmark import ALGORITHMS
 
 # Exponent of V that Task 2 Part A predicts when E = 3V:
-#   Dijkstra (array scan)  Theta(V^2 + E)  = Theta(V^2)
-#   Bellman-Ford (strict)  Theta(V * E)    = Theta(3V^2) = Theta(V^2)
-#   Floyd-Warshall         Theta(V^3)
+#   Dijkstra (array scan)  O(V^2 + E)  = O(V^2)
+#   Bellman-Ford (strict)  O(V * E)    = O(3V^2) = O(V^2)
+#   Floyd-Warshall         O(V^3)
 THEORY_EXPONENT = {"Dijkstra": 2, "Bellman-Ford": 2, "Floyd-Warshall": 3}
 
 # One fixed colour + marker per algorithm, used in every figure.
@@ -249,7 +249,7 @@ def plot_speedup(summary, baseline="D0 array scan", x="V", out_dir=None,
 # ----------------------------------------------------------------------
 def plot_density(summary, out_dir=None, filename="task3_E2_density.png"):
     """
-    V is fixed, so the baseline D0 costs Theta(V^2 + E): almost flat until
+    V is fixed, so the baseline D0 costs O(V^2 + E): almost flat until
     E approaches V^2. Heap variants cost O(E log V): they grow with E and
     can overtake D0 when the graph is dense -> crossover.
     """
