@@ -268,3 +268,77 @@ def load_raw_csv(path):
                  "run": int(r["run"]), "seed": int(r["seed"]),
                  "time_s": float(r["time_s"])}
                 for r in csv.DictReader(fh)]
+
+
+# ======================================================================
+# 6. Memory-layout experiment (Task 3 discussion: why is D0 faster on
+#    E3 than on E2's complete graph, although V and E are identical?)
+# ======================================================================
+def contiguous_copy(adj):
+    """
+    Same graph, same edge ORDER, but every (v, w) tuple is re-created.
+
+    CPython's small-object allocator (pymalloc) hands out consecutive
+    blocks for consecutive allocations, so rebuilding adj[u] in one go puts
+    its tuples next to each other in memory. Only the memory LAYOUT
+    changes; the algorithm sees exactly the same values in the same order.
+    """
+    return [[(v, w) for v, w in edges] for edges in adj]
+
+
+def _median_time(func, V, adj, reps):
+    """Median of `reps` timings of func on one graph (robust to outliers)."""
+    return statistics.median(time_call(func, V, adj, 0)[0] for _ in range(reps))
+
+
+def layout_order_experiment(V=500, run=0, reps=7, func=dijkstra):
+    """
+    Separate the two possible causes at one (V, E = V(V-1)) point:
+      ORDER  : sorting / shuffling each adjacency list (same tuple objects)
+      LAYOUT : re-creating the tuples contiguously (same order)
+    Returns {condition: median time in seconds}.
+    """
+    import random
+    E = V * (V - 1)
+    rng = random.Random(run)
+    e2 = to_adjacency_list(V, generate_edge_list(V, E, seed=density_seed(V, E, run)))
+    e3 = to_adjacency_list(V, generate_dijkstra_worst_case(V, seed=graph_seed(V, E, run)))
+    e3_shuffled = [edges[:] for edges in e3]
+    for edges in e3_shuffled:
+        rng.shuffle(edges)
+    conditions = {
+        "E2 as generated: random order, scattered tuples": e2,
+        "E2 sorted by target, same scattered tuples": [sorted(edges) for edges in e2],
+        "E2 random order, contiguous tuples":         contiguous_copy(e2),
+        "E3 as generated: sorted order, contiguous":  e3,
+        "E3 shuffled order, same tuples":             e3_shuffled,
+        "E3 shuffled order, re-created contiguous":   contiguous_copy(e3_shuffled),
+    }
+    return {name: _median_time(func, V, adj, reps) for name, adj in conditions.items()}
+
+
+def layout_size_experiment(V_values=(50, 100, 200, 300, 500, 700), runs=5, reps=5,
+                           func=dijkstra):
+    """
+    For complete random graphs of growing size: time func on the graph as
+    generated (tuples scattered in memory) and on a contiguous copy.
+    If the slowdown is a cache effect, it should appear only once the
+    adjacency data no longer fits in the CPU cache.
+
+    Returns one row per V: {"V", "E", "data_MB", "ratio_mean", "ratio_min", "ratio_max"}
+    where ratio = time(scattered) / time(contiguous).
+    data_MB estimates the adjacency data: per edge one 56-byte tuple object
+    plus one 8-byte pointer in the list.
+    """
+    rows = []
+    for V in V_values:
+        E = V * (V - 1)
+        ratios = []
+        for run in range(runs):
+            adj = to_adjacency_list(V, generate_edge_list(V, E, seed=density_seed(V, E, run)))
+            ratios.append(_median_time(func, V, adj, reps)
+                          / _median_time(func, V, contiguous_copy(adj), reps))
+        rows.append({"V": V, "E": E, "data_MB": E * (56 + 8) / 1e6,
+                     "ratio_mean": statistics.mean(ratios),
+                     "ratio_min": min(ratios), "ratio_max": max(ratios)})
+    return rows
