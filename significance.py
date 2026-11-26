@@ -24,7 +24,7 @@ For one comparison at one (V, E) point, with n paired runs:
     mean  = average of d_i,  s = sample std of d_i
     t     = mean / (s / sqrt(n)),  df = n - 1
     p     = two-sided p-value of t (H0: mean = 0, i.e. no speed difference)
-    speedup = exp(mean)                 (geometric-mean ratio tA / tB)
+    speedup = exp(mean)                  (geometric-mean ratio tA / tB)
     95% CI  = exp(mean ± t_{0.975, n-1} * s / sqrt(n))
 speedup > 1 means B is faster than A; < 1 means B is slower.
 
@@ -74,13 +74,29 @@ def paired_times(raw, algo_a, algo_b, V, E):
     return [a[s] for s in seeds], [b[s] for s in seeds]
 
 
+def diff_of_logs(t_a, t_b):
+    """d_i = log(tA_i) - log(tB_i) for each paired graph i."""
+    return [math.log(x) - math.log(y) for x, y in zip(t_a, t_b)]
+
+
+def speedup(raw, algo_a, algo_b, V, E):
+    """
+    THE speedup of B over A at one point (V, E), used everywhere in the
+    project (tables, plots, t-tests):
+        speedup = exp(mean_i d_i)  = geometric mean of tA_i / tB_i
+    over the graphs both ran on. > 1: B faster, < 1: B slower.
+    """
+    t_a, t_b = paired_times(raw, algo_a, algo_b, V, E)
+    return math.exp(statistics.mean(diff_of_logs(t_a, t_b)))
+
+
 def paired_log_ttest(t_a, t_b):
     """
     Paired t-test on log times for one point. Returns a dict with
     n, speedup (= geometric mean of tA/tB), its 95% CI, t and p.
     """
     n = len(t_a)
-    d = [math.log(x) - math.log(y) for x, y in zip(t_a, t_b)]
+    d = diff_of_logs(t_a, t_b)
     mean = statistics.mean(d)
     s = statistics.stdev(d)                      # sample std (n - 1)
     se = s / math.sqrt(n)                        # standard error of the mean
@@ -169,3 +185,53 @@ def summarise_tests(rows, comparisons=COMPARISONS):
             f"no sig. difference at {count['no significant difference']} "
             f"of {len(fam)} points;  speedup range {lo:.2f}x – {hi:.2f}x")
     return "\n".join(lines)
+
+
+# The comparisons shown in the speedup table (columns), in this order.
+TABLE_COMPARISONS = [
+    ("D0 array scan", "D2 heap + stale skip"),
+    ("D2 heap + stale skip", "D3 D2 + micro-opts"),
+    ("D2 heap + stale skip", "D4 indexed heap"),
+    ("D2 heap + stale skip", "D5 Dial buckets"),
+]
+
+
+def speedup_table(raw, title, comparisons=TABLE_COMPARISONS):
+    """
+    Return a printable table of speedups over ALL (V, E) points of one
+    experiment. Rows = configurations (V, E); columns = "A vs B" pairs.
+
+    Each cell is speedup(...) above (= the speedup paired_log_ttest reports):
+    the geometric-mean ratio tA / tB over the paired graphs.
+        > 1  ->  B is faster than A      < 1  ->  B is slower than A
+    """
+    points = sorted({(r["V"], r["E"]) for r in raw})
+    # column headers, e.g. "D0 vs D2" (first word of each algorithm name)
+    headers = [f"{a.split()[0]} vs {b.split()[0]}" for a, b in comparisons]
+
+    lines = [title,
+             "  (cell = time(A) / time(B);  > 1: B faster,  < 1: B slower)",
+             f"{'configuration':>22} | " + " | ".join(f"{h:>10}" for h in headers)]
+    lines.append("-" * len(lines[-1]))
+    for V, E in points:
+        cells = []
+        for algo_a, algo_b in comparisons:
+            cells.append(f"{speedup(raw, algo_a, algo_b, V, E):9.2f}x")
+        config = f"|V|={V}, |E|={E}"
+        lines.append(f"{config:>22} | " + " | ".join(cells))
+    return "\n".join(lines)
+
+
+def compare_verdicts(rows_a, rows_b):
+    """
+    Compare two runs of test_experiment on the SAME points and comparisons
+    (e.g. scattered vs contiguous adjacency lists). Returns the rows whose
+    verdict changed, as (row_a, row_b) pairs. Used to check whether a
+    conclusion depends on the memory layout.
+    """
+    changed = []
+    for a, b in zip(rows_a, rows_b):
+        assert (a["A"], a["B"], a["V"], a["E"]) == (b["A"], b["B"], b["V"], b["E"])
+        if a["verdict"] != b["verdict"]:
+            changed.append((a, b))
+    return changed

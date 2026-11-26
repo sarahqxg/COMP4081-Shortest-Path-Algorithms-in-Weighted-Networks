@@ -139,7 +139,7 @@ def worst_case_graph(V, E, seed):
 
 
 def run_grid(points, runs=DEFAULT_RUNS, algorithms=BASELINES,
-             seed_fn=graph_seed, graph_fn=random_graph, verbose=True):
+             seed_fn=graph_seed, graph_fn=random_graph, adj_fn=None, verbose=True):
     """
     General experiment loop.
 
@@ -148,6 +148,10 @@ def run_grid(points, runs=DEFAULT_RUNS, algorithms=BASELINES,
     algorithms : registry {name: (func, "adj" | "matrix")}
     seed_fn    : seed_fn(V, E, run) -> seed of that graph
     graph_fn   : graph_fn(V, E, seed) -> edge list (default: random graph)
+    adj_fn     : optional adj_fn(adj) -> adj, applied after building the
+                 adjacency list and OUTSIDE the timer. Used for the layout
+                 robustness check (adj_fn=contiguous_copy): same graph, same
+                 edge order, but each node's tuples contiguous in memory.
 
     Returns
     -------
@@ -166,6 +170,8 @@ def run_grid(points, runs=DEFAULT_RUNS, algorithms=BASELINES,
             # --- Build the graph: NOT timed (control 1) ---
             edges = graph_fn(V, E, seed)
             adj = to_adjacency_list(V, edges)
+            if adj_fn is not None:
+                adj = adj_fn(adj)
             matrix = to_adjacency_matrix(V, edges) if need_matrix else None
 
             reference = None        # distances of the first algorithm

@@ -95,7 +95,7 @@ Experiments:
 - **E2**: |V| = 500 with |E| from 3|V| to the complete graph.
 - **E3**: an adversarial complete graph where every relaxation succeeds, |V| = 50…500.
 
-Plus operation counts, theory-vs-measurement tables, and significance tests: a paired t-test on log(time) over the 5 shared graphs, Holm-Bonferroni corrected, for D0 vs D2 and the ablation steps. A final discussion uses a memory-layout experiment (always runs, about 1–2 min) to explain why the baseline is faster on E3 than on E2: adjacency tuples are scattered in memory versus contiguous, which is a CPU-cache effect.
+Plus operation counts, theory-vs-measurement tables, and significance tests: a paired t-test on log(time) over the 5 shared graphs, Holm-Bonferroni corrected, for D0 vs D2 and the ablation steps. A final discussion uses a memory-layout experiment (always runs, about 1–2 min) to explain why the baseline is faster on E3 than on E2: adjacency tuples are scattered in memory versus contiguous, which is a CPU-cache effect. A robustness check then re-runs E1 and E2 on contiguous adjacency lists (`run_grid(..., adj_fn=contiguous_copy)`) and confirms that no conclusion depends on the layout.
 
 ## Experimental controls
 
@@ -118,5 +118,6 @@ Plus operation counts, theory-vs-measurement tables, and significance tests: a p
 | `task3_E{1,2,3}_raw.csv`, `task3_E{1,2,3}_summary.csv` | Task 3 measurements |
 | `task3_counts.csv` | Operation counts |
 | `task3_layout_order.csv`, `task3_layout_size.csv` | Memory-layout experiment (order vs layout; slowdown vs data size) |
+| `task3_E1_contiguous_raw.csv`, `task3_E2_contiguous_raw.csv` | Robustness check: E1/E2 re-run with contiguous adjacency lists |
 | `task3_ttests.csv` | Significance tests: speedup, 95% CI, t, p, Holm-adjusted p, verdict per comparison and point |
 | `task3_E1_loglog.png`, `task3_E1_speedup.png`, `task3_E2_density.png`, `task3_E2_speedup.png`, `task3_E3_loglog.png`, `task3_E3_speedup.png`, `task3_ablation.png` | Task 3 plots |

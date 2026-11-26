@@ -21,7 +21,8 @@ import textwrap
 import matplotlib.pyplot as plt
 import numpy as np
 
-from benchmark import ALGORITHMS
+from benchmark import ALGORITHMS, summarise
+from significance import speedup   # the ONE speedup definition (geometric mean)
 
 # Exponent of V that Task 2 Part A predicts when E = 3V:
 #   Dijkstra (array scan)  O(V^2 + E)  = O(V^2)
@@ -217,20 +218,23 @@ def plot_variants_loglog(summary, out_dir=None, filename="task3_E1_loglog.png",
 # ----------------------------------------------------------------------
 # Figure T3-2: E1, speedup over the baseline vs |V|
 # ----------------------------------------------------------------------
-def plot_speedup(summary, baseline="D0 array scan", x="V", out_dir=None,
+def plot_speedup(raw, baseline="D0 array scan", x="V", out_dir=None,
                  filename="task3_E1_speedup.png", xlabel=None, logx=False):
     """
-    speedup = mean time of D0 / mean time of the variant, per point.
+    raw : RAW rows (one per run), not the summary, because the speedup is
+          significance.speedup: geometric mean of time(D0)/time(variant)
+          over the paired graphs, per point.
     > 1 means the variant is faster than the baseline; the horizontal
     line at 1 marks "no change".
     """
-    X0, base, _ = series_x(summary, baseline, x)
+    points = sorted({(r["V"], r["E"]) for r in raw})
     fig, ax = plt.subplots(figsize=(9, 5))
-    for i, algo in enumerate(variant_names(summary)):
+    for i, algo in enumerate(variant_names(raw)):
         if algo == baseline:
             continue
-        X, mean, _ = series_x(summary, algo, x)
-        ax.plot(X, base / mean, label=algo, markersize=4, **variant_style(i))
+        X = [V if x == "V" else E for V, E in points]
+        S = [speedup(raw, baseline, algo, V, E) for V, E in points]
+        ax.plot(X, S, label=algo, markersize=4, **variant_style(i))
     ax.axhline(1.0, color="black", linewidth=1, linestyle=":")
     if logx:
         ax.set_xscale("log")
@@ -279,14 +283,16 @@ def plot_density(summary, out_dir=None, filename="task3_E2_density.png"):
 # ----------------------------------------------------------------------
 def plot_ablation(panels, out_dir=None, filename="task3_ablation.png"):
     """
-    panels : list of (title, summary, V, E) — one bar chart per panel,
+    panels : list of (title, raw, V, E) — one bar chart per panel,
              one bar per variant (mean ± std), labelled with its speedup
-             relative to D0 (the first variant).
+             relative to D0 (the first variant). raw = RAW rows, because
+             the label is significance.speedup (geometric mean of the
+             paired ratios), not mean(D0) / mean(variant).
     """
     fig, axes = plt.subplots(1, len(panels), figsize=(7 * len(panels), 5))
     axes = np.atleast_1d(axes)
-    for ax, (title, summary, V, E) in zip(axes, panels):
-        rows = [r for r in summary if r["V"] == V and r["E"] == E]
+    for ax, (title, raw, V, E) in zip(axes, panels):
+        rows = [r for r in summarise(raw) if r["V"] == V and r["E"] == E]
         names = [r["algorithm"] for r in rows]
         means = np.array([r["mean_s"] for r in rows]) * 1e3   # ms
         stds = np.array([r["std_s"] for r in rows]) * 1e3
@@ -296,9 +302,9 @@ def plot_ablation(panels, out_dir=None, filename="task3_ablation.png"):
         # If bars differ by more than 50x, a linear axis squashes the small
         # ones to nothing -> switch that panel to a log axis.
         log_y = means.max() / means.min() > 50
-        for xi, m, sd in zip(x, means, stds):
-            speedup = means[0] / m
-            label = f"{speedup:.1f}×" if speedup >= 0.1 else f"{speedup:.3f}×"
+        for xi, name, m, sd in zip(x, names, means, stds):
+            s = 1.0 if name == names[0] else speedup(raw, names[0], name, V, E)
+            label = f"{s:.1f}×" if s >= 0.1 else f"{s:.3f}×"
             # label just above the top of the error bar, so they don't overlap
             y = (m + sd) * 1.15 if log_y else m + sd + 0.01 * means.max()
             ax.text(xi, y, label, ha="center", va="bottom", fontsize=9)
