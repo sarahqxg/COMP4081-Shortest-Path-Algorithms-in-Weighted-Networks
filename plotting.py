@@ -173,6 +173,23 @@ def variant_names(summary):
     return names
 
 
+# Which variants go in which figure. Every Task 3 figure is drawn twice:
+#   MAIN_VARIANTS     : baseline, chosen version and the alternatives
+#   STALE_SKIP_PAIR   : D1 vs D2 only (effect of the stale-entry skip, T3)
+MAIN_VARIANTS = ("D0", "D2", "D3", "D4", "D5")
+STALE_SKIP_PAIR = ("D1", "D2")
+
+
+def selected(names, variants=None):
+    """
+    (i, name) for every name whose ID ("D0", "D1", ...) is in `variants`
+    (all names if variants is None). i is the index in the FULL list, so
+    a variant keeps the same colour/marker in every figure.
+    """
+    return [(i, n) for i, n in enumerate(names)
+            if variants is None or n.split()[0] in variants]
+
+
 def variant_style(i):
     return {"color": VARIANT_COLORS[i % len(VARIANT_COLORS)],
             "marker": VARIANT_MARKERS[i % len(VARIANT_MARKERS)]}
@@ -191,13 +208,14 @@ def series_x(summary, algo, x="V"):
 # ----------------------------------------------------------------------
 def plot_variants_loglog(summary, out_dir=None, filename="task3_E1_loglog.png",
                          title="E1: Dijkstra variants vs |V| (mean ± 1 std, 5 graphs; dashed = fitted power law)",
-                         xlabel="Number of nodes |V|   (log scale, |E| = 3|V|)"):
+                         xlabel="Number of nodes |V|   (log scale, |E| = 3|V|)",
+                         variants=None):
     """
     Expected slopes: D0 ~ 2 (V^2). Heap variants ~ 1 (V log V looks like
     a slope slightly above 1). D5 ~ 1 as well (E + maxdist, both ~ V).
     """
     fig, ax = plt.subplots(figsize=(9, 5.5))
-    for i, algo in enumerate(variant_names(summary)):
+    for i, algo in selected(variant_names(summary), variants):
         V, mean, std = series_x(summary, algo, "V")
         k, c = loglog_slope(V, mean)
         st = variant_style(i)
@@ -219,7 +237,8 @@ def plot_variants_loglog(summary, out_dir=None, filename="task3_E1_loglog.png",
 # Figure T3-2: E1, speedup over the baseline vs |V|
 # ----------------------------------------------------------------------
 def plot_speedup(raw, baseline="D0 array scan", x="V", out_dir=None,
-                 filename="task3_E1_speedup.png", xlabel=None, logx=False):
+                 filename="task3_E1_speedup.png", xlabel=None, logx=False,
+                 variants=None):
     """
     raw : RAW rows (one per run), not the summary, because the speedup is
           significance.speedup: geometric mean of time(D0)/time(variant)
@@ -229,7 +248,7 @@ def plot_speedup(raw, baseline="D0 array scan", x="V", out_dir=None,
     """
     points = sorted({(r["V"], r["E"]) for r in raw})
     fig, ax = plt.subplots(figsize=(9, 5))
-    for i, algo in enumerate(variant_names(raw)):
+    for i, algo in selected(variant_names(raw), variants):
         if algo == baseline:
             continue
         X = [V if x == "V" else E for V, E in points]
@@ -251,7 +270,8 @@ def plot_speedup(raw, baseline="D0 array scan", x="V", out_dir=None,
 # ----------------------------------------------------------------------
 # Figure T3-3: E2, time vs |E| at fixed |V| (density / crossover)
 # ----------------------------------------------------------------------
-def plot_density(summary, out_dir=None, filename="task3_E2_density.png"):
+def plot_density(summary, out_dir=None, filename="task3_E2_density.png",
+                 variants=None):
     """
     V is fixed, so the baseline D0 costs O(V^2 + E): almost flat until
     E approaches V^2. Heap variants cost O(E log V): they grow with E and
@@ -259,7 +279,7 @@ def plot_density(summary, out_dir=None, filename="task3_E2_density.png"):
     """
     V = summary[0]["V"]
     fig, ax = plt.subplots(figsize=(9, 5.5))
-    for i, algo in enumerate(variant_names(summary)):
+    for i, algo in selected(variant_names(summary), variants):
         E, mean, std = series_x(summary, algo, "E")
         ax.errorbar(E, mean, yerr=std, capsize=2, markersize=4,
                     label=algo, **variant_style(i))
@@ -281,29 +301,35 @@ def plot_density(summary, out_dir=None, filename="task3_E2_density.png"):
 # ----------------------------------------------------------------------
 # Figure T3-4: ablation bar chart at one sparse and one dense point
 # ----------------------------------------------------------------------
-def plot_ablation(panels, out_dir=None, filename="task3_ablation.png"):
+def plot_ablation(panels, out_dir=None, filename="task3_ablation.png",
+                  variants=None):
     """
     panels : list of (title, raw, V, E) — one bar chart per panel,
              one bar per variant (mean ± std), labelled with its speedup
              relative to D0 (the first variant). raw = RAW rows, because
              the label is significance.speedup (geometric mean of the
              paired ratios), not mean(D0) / mean(variant).
+    variants : IDs to show (e.g. ("D1", "D2")); labels stay "vs D0" even
+               when D0 itself is not drawn.
     """
     fig, axes = plt.subplots(1, len(panels), figsize=(7 * len(panels), 5))
     axes = np.atleast_1d(axes)
     for ax, (title, raw, V, E) in zip(axes, panels):
-        rows = [r for r in summarise(raw) if r["V"] == V and r["E"] == E]
+        all_rows = [r for r in summarise(raw) if r["V"] == V and r["E"] == E]
+        baseline = all_rows[0]["algorithm"]                     # D0
+        keep = selected([r["algorithm"] for r in all_rows], variants)
+        rows = [all_rows[i] for i, _ in keep]
         names = [r["algorithm"] for r in rows]
         means = np.array([r["mean_s"] for r in rows]) * 1e3   # ms
         stds = np.array([r["std_s"] for r in rows]) * 1e3
-        colors = [variant_style(i)["color"] for i in range(len(rows))]
+        colors = [variant_style(i)["color"] for i, _ in keep]
         x = np.arange(len(rows))
         ax.bar(x, means, yerr=stds, capsize=4, color=colors, alpha=0.85)
         # If bars differ by more than 50x, a linear axis squashes the small
         # ones to nothing -> switch that panel to a log axis.
         log_y = means.max() / means.min() > 50
         for xi, name, m, sd in zip(x, names, means, stds):
-            s = 1.0 if name == names[0] else speedup(raw, names[0], name, V, E)
+            s = 1.0 if name == baseline else speedup(raw, baseline, name, V, E)
             label = f"{s:.1f}×" if s >= 0.1 else f"{s:.3f}×"
             # label just above the top of the error bar, so they don't overlap
             y = (m + sd) * 1.15 if log_y else m + sd + 0.01 * means.max()
