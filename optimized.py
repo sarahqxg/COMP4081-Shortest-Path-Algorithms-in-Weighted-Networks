@@ -7,7 +7,7 @@ The baseline D0 (array scan, O(V^2)) lives in algorithms.py. Here are five
 variants, each adding or swapping ONE idea, so we can measure what every
 technique contributes:
 
-    D1  dijkstra_heap_nostale  T1 binary heap + T2 lazy deletion
+    D1  dijkstra_heap_nostale  ablated version of D2, without T3 stale-entry skip
     D2  dijkstra_heap          D1 + T3 stale-entry skip   <- main optimised version
     D3  dijkstra_heap_fast     D2 + T5 Python micro-optimisations
     D4  dijkstra_indexed_heap  T1 + T4 own heap with true decrease-key

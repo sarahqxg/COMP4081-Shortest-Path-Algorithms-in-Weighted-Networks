@@ -43,17 +43,38 @@ jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeou
 ### Saved results vs re-measuring
 
 Benchmark results are written to `../result/`, a folder **next to** this one, which is
-created automatically. Two switches in the notebook control whether the experiments run
-again:
+created automatically. Two switches in the notebook decide whether the timing experiments
+are **re-measured** or **reloaded** from the saved CSVs:
 
-| Switch (notebook cell) | `False` (default) | `True` | Run time when measuring |
-|---|---|---|---|
-| `RUN_EXPERIMENT` (Task 2) | reload `../result/task2_raw.csv` | re-measure | ~12 min |
-| `RUN_TASK3` (Task 3) | reload `../result/task3_E*_raw.csv` | re-measure | ~4 min |
+| Switch | Where | Controls | `False` (default) | `True` |
+|---|---|---|---|---|
+| `RUN_EXPERIMENT` | Task 2 cell "Run the experiment (or load saved results)" | Task 2 baselines (~12 min) | reload `task2_raw.csv` | re-measure |
+| `RUN_TASK3` | Task 3 cell "E1: running time vs \|V\|" | E1, E2, E3 (~4 min) **and** the contiguous-layout robustness re-run of E1/E2 | reload `task3_E{1,2,3}_raw.csv`, `task3_E{1,2}_contiguous_raw.csv` | re-measure |
 
-If a CSV does not exist yet (for example on a fresh clone), that experiment **runs
-automatically**, whatever the switch says. Timings were measured on an Apple-silicon
+A CSV that does not exist yet (for example on a fresh clone) is **always measured**,
+whatever the switch says. Everything else (correctness tests, operation counts,
+the memory-layout experiment, significance tests, summary CSVs and all plots) is
+recomputed on every run.
+
+### Running the whole experiment from scratch
+
+Use **one** of these two ways:
+
+1. **Edit the switches** (interactive): open `tasks.ipynb`, set `RUN_EXPERIMENT = True`
+   and `RUN_TASK3 = True`, then *Kernel → Restart & Run All*.
+2. **Remove the saved CSVs** (works with the non-interactive command, no notebook edits):
+   move the old results away, then run the notebook; every missing CSV is re-measured.
+
+   ```bash
+   mv ../result ../result_old        # keep the previous results as a backup
+   jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 tasks.ipynb
+   ```
+
+With the default `False` switches and the CSVs present, a run only reloads the timings
+and finishes in a few minutes (mostly the memory-layout experiment, ~1–2 min).
+A full re-measurement takes roughly 20 minutes. Timings were measured on an Apple-silicon
 Mac; absolute times will differ on other machines, but growth rates and ratios should not.
+Close other programs while measuring, because background load adds noise.
 
 ## Files
 
@@ -120,4 +141,9 @@ Plus operation counts, theory-vs-measurement tables, and significance tests: a p
 | `task3_layout_order.csv`, `task3_layout_size.csv` | Memory-layout experiment (order vs layout; slowdown vs data size) |
 | `task3_E1_contiguous_raw.csv`, `task3_E2_contiguous_raw.csv` | Robustness check: E1/E2 re-run with contiguous adjacency lists |
 | `task3_ttests.csv` | Significance tests: speedup, 95% CI, t, p, Holm-adjusted p, verdict per comparison and point |
-| `task3_E1_loglog.png`, `task3_E1_speedup.png`, `task3_E2_density.png`, `task3_E2_speedup.png`, `task3_E3_loglog.png`, `task3_E3_speedup.png`, `task3_ablation.png` | Task 3 plots |
+
+**Task 3 plots.** Every Task 3 figure is drawn twice, with different sets of variants:
+
+- `task3_<name>.png`: D0, D2, D3, D4, D5 (baseline vs the chosen D2 vs the alternatives)
+- `task3_<name>_D1_D2.png`: D1 and D2 only (effect of the stale-entry skip)
+
